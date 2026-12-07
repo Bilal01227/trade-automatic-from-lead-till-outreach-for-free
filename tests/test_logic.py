@@ -43,3 +43,19 @@ def test_registry_search_requires_query():
 def test_registry_address_normalization():
     from tradeflow.registries import _address
     assert "London" in _address({"addressLocality": "London", "postalCode": "SW1A"})
+
+
+def test_registry_address_handles_nested_address_lines():
+    from tradeflow.registries import _address
+    result = _address({"addressLines": ["10 Downing Street"], "city": "London", "country": "GB"})
+    assert "10 Downing Street" in result
+    assert "London" in result
+    assert "GB" in result
+
+def test_registry_providers_are_listed():
+    from tradeflow.registries import PROVIDERS
+    assert "Norway — Brønnøysund" in PROVIDERS
+    assert "Finland — PRH" in PROVIDERS
+    assert "Global — GLEIF" in PROVIDERS
+    assert "United Kingdom — Companies House" in PROVIDERS
+    assert "United States — SEC EDGAR" in PROVIDERS
