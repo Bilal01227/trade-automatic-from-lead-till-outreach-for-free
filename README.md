@@ -58,9 +58,12 @@ python -m tradeflow.registry_worker --provider "Finland — PRH" --query "machin
 python -m tradeflow.registry_worker --provider "Global — GLEIF" --query "logistics"
 python -m tradeflow.registry_worker --provider "United Kingdom — Companies House" --query "engineering"
 python -m tradeflow.registry_worker --provider "United States — SEC EDGAR" --query "technology"
+
+# Repeat a saved search once per day; leave running or use Task Scheduler/cron
+python -m tradeflow.registry_worker --provider "Norway — Brønnøysund" --query "industrial" --every-hours 24
 ```
 
-For Companies House, set `COMPANIES_HOUSE_API_KEY` in your environment. For SEC, set `SEC_USER_AGENT` to a value such as `TradeFlow/1.0 contact: you@example.com`. Do not put secrets into source control. Registry records are research starting points, not buying intent, verified contacts or permission to send marketing. The registry's own status and terms should be checked before use.
+Add `--every-hours 24` to repeat a registry query daily while the process remains running. For Companies House, set `COMPANIES_HOUSE_API_KEY` in your environment. For SEC, set `SEC_USER_AGENT` to a value such as `TradeFlow/1.0 contact: you@example.com`. Do not put secrets into source control. Registry records are research starting points, not buying intent, verified contacts or permission to send marketing. The registry's own status and terms should be checked before use.
 
 ## Workflow
 
