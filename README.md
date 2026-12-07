@@ -1,25 +1,22 @@
-# TradeFlow — Free Lead-to-Outreach Workspace
+# TradeFlow — Free Lead-to-Outreach Automation
 
-A local-first, zero-paid-API B2B prospecting workspace. Import trade leads from CSV, clean and deduplicate them, score and segment prospects, generate personalized outreach, manage follow-ups, and optionally send compliant emails through your own SMTP account.
+TradeFlow is a local-first B2B prospecting workspace that takes business leads from CSV import through cleaning, qualification, personalized outreach and follow-up tracking. It is designed to run without paid APIs or subscriptions.
 
-## What it does
+## Features
 
-- **Import** CSV/XLSX-exported lead lists with flexible column mapping and safe deduplication.
-- **Clean** company names, websites, domains, emails, countries, and contact fields.
-- **Qualify** leads with transparent fit signals and a configurable 0–100 score.
-- **Segment** by country, industry, status, score, and campaign.
-- **Personalize** first-touch and follow-up messages with company/contact fields.
-- **Track** pipeline stages, notes, next follow-up dates, and opt-outs in local SQLite.
-- **Export** filtered leads and outreach drafts to CSV.
-- **Optional email sending** using your own SMTP credentials. No paid API is required. Sending is disabled until configured and requires a deliberate confirmation.
+- Import CSV and Excel lead lists with automatic column matching and manual mapping.
+- Normalize websites and email addresses; deduplicate by email or company/domain.
+- Score leads using transparent completeness and fit signals.
+- Search, edit, segment and manage pipeline stages.
+- Generate personalized first-touch, buyer enquiry and follow-up drafts.
+- Export leads and campaign drafts to CSV.
+- Track next follow-up dates and activity history.
+- Optional SMTP sending through your own email provider, with explicit confirmation and a maximum 10-recipient batch.
+- Local SQLite storage. No paid enrichment API, cloud database or external lead vendor is required.
 
-## Important boundaries
+## Run it
 
-TradeFlow does not scrape behind logins, bypass CAPTCHAs, harvest private data, or claim that an email address is deliverable merely because its syntax is valid. Import contacts you are entitled to contact and follow applicable privacy, anti-spam, and trade-platform terms. Honor opt-outs immediately. The app defaults to draft-first outreach; SMTP sending is optional.
-
-## Run locally
-
-Python 3.10+ is recommended.
+Requires Python 3.10 or newer.
 
 ```bash
 python -m venv .venv
@@ -29,49 +26,39 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit (normally http://localhost:8501). Data is stored in `data/tradeflow.db` on your machine.
+Open the local Streamlit address, normally http://localhost:8501. The database is created at data/tradeflow.db.
 
 ## Workflow
 
-1. Find B2B prospects using public trade directories, exhibitor lists, business registries, referrals, or your existing CRM. Export only information you are permitted to use.
-2. Import the CSV in **Lead Import**. Map columns if the headers are unusual.
-3. Review **Lead Desk**, correct missing data, set industry/country, and qualify prospects.
-4. Open **Campaign Studio**, choose a segment and template, then generate drafts.
-5. Review every message. Export drafts or use SMTP after configuring it and confirming compliance.
-6. Track replies and schedule follow-ups in **Pipeline**.
+1. Find appropriate business prospects through public trade directories, exhibitor lists, business registries, referrals or your existing CRM. Export contacts you are entitled to use.
+2. Import your CSV or Excel file and map columns.
+3. Review records in Lead Desk, correct details and qualify prospects.
+4. Generate personalized drafts in Campaign Studio and review each message.
+5. Export drafts or optionally configure SMTP to send a small reviewed batch.
+6. Track replies and follow-ups in Pipeline.
 
-## CSV format
+## Optional SMTP
 
-The importer recognizes common headers such as `company`, `company_name`, `business`, `name`, `contact`, `first_name`, `last_name`, `email`, `email_address`, `website`, `domain`, `country`, `industry`, `product`, `source`, and `notes`. Unknown headers can be mapped manually.
-
-## SMTP (optional)
-
-Set environment variables before launching the app:
+Set these environment variables before launching Streamlit:
 
 ```bash
-# Example only — use credentials/app-password from your mail provider.
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USERNAME=you@example.com
 SMTP_PASSWORD=your-app-password
 SMTP_FROM=you@example.com
-SMTP_USE_TLS=true
 ```
 
-Never commit credentials. Use a dedicated sender identity, test with your own address first, keep volume low, and follow your provider's sending limits. TradeFlow does not send automatically on import. A user must select recipients and confirm each send batch in the UI.
+Use an app password where your provider supports it. Never commit credentials. SMTP sending is optional and disabled until all required variables are present. Test with your own address first and follow your provider's rate limits.
 
-## Data and privacy
+## Important limits and compliance
 
-All lead data remains in the local SQLite database unless you export it or configure your own SMTP delivery. Back up `data/tradeflow.db` securely. Use **Settings → Delete local database** only when you intentionally want to erase the local lead store.
+TradeFlow does not scrape private databases, bypass logins or CAPTCHAs, or claim that an email address is deliverable. Syntax validation is not inbox verification. Only contact business prospects when you have a lawful basis and are permitted by the source platform's terms. Respect privacy and anti-spam laws, include appropriate sender identification, and honor opt-outs. Opted-out contacts are excluded from campaign generation and sending.
 
-## Project structure
+## Data
 
-- `app.py` — Streamlit interface and workflow
-- `tradeflow/db.py` — SQLite storage and migrations
-- `tradeflow/logic.py` — normalization, scoring, templates, CSV utilities
-- `tradeflow/mailer.py` — optional SMTP delivery
-- `tests/` — core logic tests
+Lead data stays in the local SQLite database. Back up data/tradeflow.db securely. The Settings page can permanently delete all local leads and activity.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT License. Copyright (c) 2026 Bilal01227.
