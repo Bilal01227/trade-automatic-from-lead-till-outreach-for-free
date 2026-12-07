@@ -30,15 +30,26 @@ def _get_json(url: str, headers: dict[str, str] | None = None, timeout: int = 25
 
 def _address(value: Any) -> str:
     if isinstance(value, dict):
-        parts = value.get("address") if isinstance(value.get("address"), list) else []
-        if parts:
-            return ", ".join(clean(x) for x in parts if clean(x))
-        return ", ".join(clean(value.get(k, "")) for k in (
-            "street", "streetName", "buildingNumber", "postalCode", "postCode",
-            "addressLocality", "city", "postTown", "region", "country"
-        ) if clean(value.get(k, "")))
+        parts = []
+        for key in ("address", "addressLines", "streetAddress"):
+            candidate = value.get(key)
+            if isinstance(candidate, list):
+                parts.extend(clean(x) for x in candidate if clean(x))
+            elif clean(candidate):
+                parts.append(clean(candidate))
+        for key in ("street", "streetName", "buildingNumber", "postalCode", "postCode",
+                    "addressLocality", "city", "postTown", "region", "country", "countryName"):
+            item = value.get(key)
+            if isinstance(item, list):
+                parts.extend(clean(x) for x in item if clean(x))
+            elif clean(item):
+                parts.append(clean(item))
+        if value.get("postOffices"):
+            parts.extend(clean(x.get("city", "")) for x in value["postOffices"]
+                         if isinstance(x, dict) and clean(x.get("city", "")))
+        return ", ".join(dict.fromkeys(x for x in parts if x))
     if isinstance(value, list):
-        return ", ".join(clean(x) for x in value if clean(x))
+        return ", ".join(result for result in (_address(x) for x in value) if result)
     return clean(value)
 
 def _row(company: str, country: str, source: str, **kwargs: Any) -> dict:
@@ -71,25 +82,30 @@ def search_brreg(query: str, limit: int = 100) -> list[dict]:
 
 def search_prh(query: str, limit: int = 100) -> list[dict]:
     """Finland: PRH / Finnish Business Information System open data, no key."""
-    params = urllib.parse.urlencode({"name": query, "page": 1, "maxResults": min(limit, 100)})
+    params = urllib.parse.urlencode({"name": query, "page": 1})
     data = _get_json(PRH + "?" + params)
     companies = data.get("companies", data.get("results", []))
     rows = []
     for x in companies[:limit]:
         names = x.get("names") or []
-        name = x.get("name") or (names[0].get("name", "") if names else "")
+        current_names = [n for n in names if isinstance(n, dict) and n.get("version") == 1]
+        name = current_names[0].get("name", "") if current_names else (names[0].get("name", "") if names else "")
         business_id = x.get("businessId") or {}
         if isinstance(business_id, dict):
             business_id = business_id.get("value", "")
-        address = x.get("addresses") or x.get("address") or []
+        address = x.get("addresses") or []
         main_line = x.get("mainBusinessLine") or {}
-        if isinstance(main_line, list):
-            main_line = main_line[0] if main_line else {}
+        descriptions = main_line.get("descriptions", []) if isinstance(main_line, dict) else []
+        industry = next((d.get("description", "") for d in descriptions if d.get("languageCode") == "3"),
+                        main_line.get("type", "") if isinstance(main_line, dict) else "")
+        website = (x.get("website") or {}).get("url", "") if isinstance(x.get("website"), dict) else ""
         rows.append(_row(
-            name, "Finland", "Finnish PRH Open Data",
-            industry=main_line.get("name", "") if isinstance(main_line, dict) else "",
-            notes="Finnish Business ID: " + clean(business_id) + ". Registered address: " +
-                  _address(address) + ". Source: Finnish Patent and Registration Office (PRH), CC BY 4.0."
+            name, "Finland", "Finnish PRH Open Data", website=website, industry=industry,
+            notes="Finnish Business ID: " + clean(business_id) +
+                  ". Trade register status: " + clean(x.get("tradeRegisterStatus", "")) +
+                  ". Business ID status: " + clean(x.get("status", "")) +
+                  ". Registered address: " + _address(address) +
+                  ". Source: Finnish Patent and Registration Office (PRH), CC BY 4.0."
         ))
     return rows
 
