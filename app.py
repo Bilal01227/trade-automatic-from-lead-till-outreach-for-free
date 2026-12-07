@@ -13,8 +13,8 @@ def db():
     c.execute("""CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY,company TEXT,contact TEXT,email TEXT,phone TEXT,website TEXT,domain TEXT,country TEXT,industry TEXT,product TEXT,source TEXT,notes TEXT,status TEXT DEFAULT 'New',score INTEGER DEFAULT 0,next_followup TEXT DEFAULT '',optout INTEGER DEFAULT 0,created TEXT)""")
     c.execute("""CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY,lead_id INTEGER,event TEXT,details TEXT,created TEXT)""")
     c.commit(); return c
-def clean(v): return "" if pd.isna(v) else re.sub(r"\\s+"," ",str(v)).strip()
-def email_ok(v): return bool(re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+",clean(v)))
+def clean(v): return "" if pd.isna(v) else re.sub(r"\s+"," ",str(v)).strip()
+def email_ok(v): return bool(re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+",clean(v)))
 def site(v):
     v=clean(v)
     if not v:return ""
