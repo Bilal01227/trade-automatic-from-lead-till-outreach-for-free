@@ -54,10 +54,20 @@ def main():
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--api-key", default=os.getenv("COMPANIES_HOUSE_API_KEY", ""))
     p.add_argument("--sec-user-agent", default=os.getenv("SEC_USER_AGENT", ""))
+    p.add_argument("--every-hours", type=float, default=0,
+                   help="Repeat the same registry search at this interval; 0 runs once")
     args = p.parse_args()
-    rows = search_registry(args.provider, args.query, args.limit, args.api_key, args.sec_user_agent)
-    added = save(rows)
-    print(f"{args.provider}: found {len(rows)} records; saved {added} new leads.")
+    while True:
+        try:
+            rows = search_registry(args.provider, args.query, args.limit, args.api_key, args.sec_user_agent)
+            added = save(rows)
+            print(f"{args.provider}: found {len(rows)} records; saved {added} new leads.")
+        except Exception as exc:
+            print(f"Registry search failed: {exc}")
+        if args.every_hours <= 0:
+            break
+        import time
+        time.sleep(max(1, args.every_hours) * 3600)
 
 if __name__ == "__main__":
     main()
