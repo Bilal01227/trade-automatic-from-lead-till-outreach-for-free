@@ -64,35 +64,60 @@ pages=["Dashboard","Discover Leads","Import Leads","Lead Desk","Campaign Studio"
 page=st.sidebar.radio("Workspace",pages)
 leads=all_leads()
 if page=="Discover Leads":
-    st.subheader("Free public business discovery")
-    st.caption("Find businesses mapped in OpenStreetMap. Coverage varies by city and category; this is not a complete global company database. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).")
-    place=st.text_input("City, region or place",placeholder="e.g. Houston, Texas, USA")
-    a,b=st.columns(2)
-    radius=a.slider("Search radius (metres)",500,50000,10000,500)
-    limit=b.slider("Maximum businesses",10,300,100,10)
-    enrich=st.checkbox("Visit listed business websites for publicly posted email/phone (robots.txt checked; slower)",value=False)
-    if st.button("Discover businesses",type="primary",disabled=not place.strip()):
-        from tradeflow.discovery import discover, extract_public_contacts
-        with st.spinner("Searching Nominatim and OpenStreetMap Overpass…"):
-            try:
-                location, found=discover(place.strip(),radius,limit)
-                if enrich:
-                    progress=st.progress(0)
-                    for idx,row in enumerate(found):
-                        if row.get("website") and not row.get("email"):
-                            try: row.update({k:v for k,v in extract_public_contacts(row["website"]).items() if v})
-                            except Exception: pass
-                        progress.progress((idx+1)/max(1,len(found)))
-                st.session_state["discovery_rows"]=found
-                st.session_state["discovery_location"]=location["display_name"]
-                st.success(f"Found {len(found)} businesses around {location['display_name']}.")
-            except Exception as ex:
-                st.error(str(ex))
+    st.subheader("Free business discovery and official registries")
+    source=st.radio("Discovery source",["OpenStreetMap","Official business registries"],horizontal=True)
+    if source=="OpenStreetMap":
+        st.caption("Find businesses mapped in OpenStreetMap. Coverage varies by city and category. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).")
+        place=st.text_input("City, region or place",placeholder="e.g. Houston, Texas, USA")
+        a,b=st.columns(2)
+        radius=a.slider("Search radius (metres)",500,50000,10000,500)
+        limit=b.slider("Maximum businesses",10,300,100,10)
+        enrich=st.checkbox("Visit listed business websites for publicly posted email/phone (robots.txt checked; slower)",value=False)
+        if st.button("Discover businesses",type="primary",disabled=not place.strip()):
+            from tradeflow.discovery import discover, extract_public_contacts
+            with st.spinner("Searching Nominatim and OpenStreetMap Overpass…"):
+                try:
+                    location, found=discover(place.strip(),radius,limit)
+                    if enrich:
+                        progress=st.progress(0)
+                        for idx,row in enumerate(found):
+                            if row.get("website") and not row.get("email"):
+                                try: row.update({k:v for k,v in extract_public_contacts(row["website"]).items() if v})
+                                except Exception: pass
+                            progress.progress((idx+1)/max(1,len(found)))
+                    st.session_state["discovery_rows"]=found
+                    st.session_state["discovery_location"]=location["display_name"]
+                    st.success(f"Found {len(found)} businesses around {location['display_name']}.")
+                except Exception as ex: st.error(str(ex))
+    else:
+        from tradeflow.registries import PROVIDERS, search_registry
+        st.caption("Search official registry records. These are legal-entity research leads, not proof of buying intent. Public registries often do not publish email addresses.")
+        provider=st.selectbox("Registry",list(PROVIDERS))
+        query=st.text_input("Company name or keyword",placeholder="e.g. industrial machinery")
+        a,b=st.columns(2)
+        limit=a.slider("Maximum records",5,100,50,5)
+        api_key=""
+        sec_ua=""
+        if provider=="United Kingdom — Companies House":
+            api_key=st.text_input("Free Companies House API key",type="password",help="Create a free API key through the official Companies House developer portal. It is used only for this search.")
+            st.caption("[Get a free Companies House API key](https://developer.company-information.service.gov.uk/)")
+        elif provider=="United States — SEC EDGAR":
+            sec_ua=st.text_input("SEC User-Agent with contact email",placeholder="TradeFlow/1.0 contact: you@example.com")
+            st.caption("SEC EDGAR covers public reporting issuers, not every US business.")
+        if st.button("Search official registry",type="primary",disabled=not query.strip()):
+            with st.spinner(f"Searching {provider}…"):
+                try:
+                    found=search_registry(provider,query,limit,api_key,sec_ua)
+                    st.session_state["discovery_rows"]=found
+                    st.session_state["discovery_location"]=provider+" — "+query
+                    st.success(f"Found {len(found)} registry records.")
+                except Exception as ex: st.error(str(ex))
+        st.caption("Free sources: Norway Brønnøysund, Finland PRH, global GLEIF, UK Companies House (free key), and US SEC EDGAR (contact User-Agent required).")
     found=st.session_state.get("discovery_rows",[])
     if found:
-        st.caption(f"Source: OpenStreetMap contributors • {st.session_state.get('discovery_location','')}")
+        st.caption("Source: "+st.session_state.get("discovery_location",""))
         preview=pd.DataFrame(found)
-        st.dataframe(preview[["company","website","email","phone","country","industry","source"]],use_container_width=True,hide_index=True)
+        st.dataframe(preview,use_container_width=True,hide_index=True)
         if st.button("Save new leads to TradeFlow",type="primary"):
             added=skipped=0
             for row in found:
@@ -102,10 +127,12 @@ if page=="Discover Leads":
             st.session_state.pop("discovery_rows",None)
         st.download_button("Download discovered leads CSV",preview.to_csv(index=False),"tradeflow_discovered_leads.csv","text/csv")
     st.divider()
-    st.subheader("Run recurring discovery on your computer")
+    st.subheader("Recurring OpenStreetMap discovery")
     st.code('python -m tradeflow.worker --place "Houston, Texas" --radius 15000 --limit 100 --every-hours 24 --enrich-websites')
-    st.caption("Keep the worker process running, or schedule it with Windows Task Scheduler / cron. It writes directly to the same local SQLite database.")
-    st.warning("OpenStreetMap coverage is incomplete. Public website contact extraction is limited to the business's own site and obeys robots.txt. No email guessing, private-data scraping, or automatic bulk sending.")
+    st.caption("Keep the process running or schedule it with Windows Task Scheduler / cron.")
+    st.subheader("Command-line official registry searches")
+    st.code('python -m tradeflow.registry_worker --provider "Norway — Brønnøysund" --query "industrial"\npython -m tradeflow.registry_worker --provider "Global — GLEIF" --query "logistics"\npython -m tradeflow.registry_worker --provider "United Kingdom — Companies House" --query "engineering"')
+    st.warning("No login bypass, private-data scraping, email guessing or unattended bulk email. Follow each registry's terms, attribution and rate limits.")
 elif page=="Dashboard":
     a,b,c,d,e=st.columns(5)
     a.metric("Total leads",len(leads));b.metric("Valid email syntax",sum(email_ok(x["email"]) for x in leads));c.metric("Contacted",sum(x["status"] in ["Contacted","Replied","Customer"] for x in leads));d.metric("Opt-outs",sum(x["optout"] for x in leads));e.metric("Follow-ups due",sum(bool(x["next_followup"]) and x["next_followup"]<=date.today().isoformat() and not x["optout"] for x in leads))
