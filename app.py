@@ -60,10 +60,53 @@ def send(to,subj,body):
 st.set_page_config(page_title="TradeFlow",page_icon="📈",layout="wide")
 st.title("📈 TradeFlow")
 st.caption("Free B2B lead-to-outreach workspace • Local SQLite • No paid enrichment APIs")
-pages=["Dashboard","Import Leads","Lead Desk","Campaign Studio","Pipeline","Settings"]
+pages=["Dashboard","Discover Leads","Import Leads","Lead Desk","Campaign Studio","Pipeline","Settings"]
 page=st.sidebar.radio("Workspace",pages)
 leads=all_leads()
-if page=="Dashboard":
+if page=="Discover Leads":
+    st.subheader("Free public business discovery")
+    st.caption("Find businesses mapped in OpenStreetMap. Coverage varies by city and category; this is not a complete global company database.")
+    place=st.text_input("City, region or place",placeholder="e.g. Houston, Texas, USA")
+    a,b=st.columns(2)
+    radius=a.slider("Search radius (metres)",500,50000,10000,500)
+    limit=b.slider("Maximum businesses",10,300,100,10)
+    enrich=st.checkbox("Visit listed business websites for publicly posted email/phone (robots.txt checked; slower)",value=False)
+    if st.button("Discover businesses",type="primary",disabled=not place.strip()):
+        from tradeflow.discovery import discover, extract_public_contacts
+        with st.spinner("Searching Nominatim and OpenStreetMap Overpass…"):
+            try:
+                location, found=discover(place.strip(),radius,limit)
+                if enrich:
+                    progress=st.progress(0)
+                    for idx,row in enumerate(found):
+                        if row.get("website") and not row.get("email"):
+                            try: row.update({k:v for k,v in extract_public_contacts(row["website"]).items() if v})
+                            except Exception: pass
+                        progress.progress((idx+1)/max(1,len(found)))
+                st.session_state["discovery_rows"]=found
+                st.session_state["discovery_location"]=location["display_name"]
+                st.success(f"Found {len(found)} businesses around {location['display_name']}.")
+            except Exception as ex:
+                st.error(str(ex))
+    found=st.session_state.get("discovery_rows",[])
+    if found:
+        st.caption(f"Source: OpenStreetMap contributors • {st.session_state.get('discovery_location','')}")
+        preview=pd.DataFrame(found)
+        st.dataframe(preview[["company","website","email","phone","country","industry","source"]],use_container_width=True,hide_index=True)
+        if st.button("Save new leads to TradeFlow",type="primary"):
+            added=skipped=0
+            for row in found:
+                if add(row): added+=1
+                else: skipped+=1
+            st.success(f"Saved {added} new leads; skipped {skipped} duplicates.")
+            st.session_state.pop("discovery_rows",None)
+        st.download_button("Download discovered leads CSV",preview.to_csv(index=False),"tradeflow_discovered_leads.csv","text/csv")
+    st.divider()
+    st.subheader("Run recurring discovery on your computer")
+    st.code('python -m tradeflow.worker --place "Houston, Texas" --radius 15000 --limit 100 --every-hours 24 --enrich-websites')
+    st.caption("Keep the worker process running, or schedule it with Windows Task Scheduler / cron. It writes directly to the same local SQLite database.")
+    st.warning("OpenStreetMap coverage is incomplete. Public website contact extraction is limited to the business's own site and obeys robots.txt. No email guessing, private-data scraping, or automatic bulk sending.")
+elif page=="Dashboard":
     a,b,c,d,e=st.columns(5)
     a.metric("Total leads",len(leads));b.metric("Valid email syntax",sum(email_ok(x["email"]) for x in leads));c.metric("Contacted",sum(x["status"] in ["Contacted","Replied","Customer"] for x in leads));d.metric("Opt-outs",sum(x["optout"] for x in leads));e.metric("Follow-ups due",sum(bool(x["next_followup"]) and x["next_followup"]<=date.today().isoformat() and not x["optout"] for x in leads))
     st.subheader("Pipeline")
