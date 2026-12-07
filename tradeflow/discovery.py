@@ -25,6 +25,8 @@ OVERPASS = (
 EMAIL_RE = re.compile(r"(?i)(?<![\w.+-])[\w.+-]{1,64}@[\w.-]+\.[a-z]{2,24}(?![\w.-])")
 PHONE_RE = re.compile(r"(?<!\w)(?:\+\d{1,3}[\s().-]?)?(?:\(?\d{2,5}\)?[\s().-]?){2,5}\d{2,5}(?!\w)")
 CONTACT_PATHS = ("/contact", "/contact-us", "/about", "/about-us")
+_ROBOTS_CACHE: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+_LAST_SITE_REQUEST: dict[str, float] = {}
 
 class _TextParser(HTMLParser):
     def __init__(self):
@@ -126,15 +128,18 @@ def discover(place: str, radius_m: int = 10000, limit: int = 100) -> tuple[dict,
     return location, leads
 
 def _robots_allowed(root: str, target: str) -> bool:
-    robots_url = urllib.parse.urljoin(root, "/robots.txt")
-    parser = urllib.robotparser.RobotFileParser()
-    parser.set_url(robots_url)
-    try:
-        parser.parse(_get(robots_url, timeout=10).decode("utf-8", "replace").splitlines())
-    except Exception:
-        # Fail closed when robots policy cannot be checked.
-        return False
-    return parser.can_fetch(USER_AGENT, target)
+    if root not in _ROBOTS_CACHE:
+        robots_url = urllib.parse.urljoin(root, "/robots.txt")
+        parser = urllib.robotparser.RobotFileParser()
+        parser.set_url(robots_url)
+        try:
+            parser.parse(_get(robots_url, timeout=10).decode("utf-8", "replace").splitlines())
+            _ROBOTS_CACHE[root] = parser
+        except Exception:
+            # Fail closed when robots policy cannot be checked.
+            _ROBOTS_CACHE[root] = None
+    parser = _ROBOTS_CACHE[root]
+    return bool(parser and parser.can_fetch(USER_AGENT, target))
 
 def extract_public_contacts(website: str) -> dict[str, str]:
     """Read a small number of same-domain public pages; no guessed addresses."""
@@ -147,6 +152,11 @@ def extract_public_contacts(website: str) -> dict[str, str]:
     if not parsed.hostname or "." not in parsed.hostname:
         return {}
     root = f"{parsed.scheme}://{parsed.netloc}"
+    # A host is fetched no more than once every two seconds by this process.
+    wait = 2.0 - (time.monotonic() - _LAST_SITE_REQUEST.get(root, 0.0))
+    if wait > 0:
+        time.sleep(wait)
+    _LAST_SITE_REQUEST[root] = time.monotonic()
     found_emails, found_phones = [], []
     visited = set()
     for path in ("",) + CONTACT_PATHS:
