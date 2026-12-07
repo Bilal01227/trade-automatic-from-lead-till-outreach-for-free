@@ -15,9 +15,11 @@ import urllib.request
 import urllib.robotparser
 from html.parser import HTMLParser
 from typing import Any
+from pathlib import Path
 
 USER_AGENT = "TradeFlow/1.0 (local B2B research tool; respectful public-data client)"
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
+GEOCODE_CACHE = Path("data/geocode_cache.json")
 OVERPASS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -49,6 +51,14 @@ def _get(url: str, timeout: int = 20, headers: dict[str, str] | None = None) -> 
         return response.read(2_000_000)
 
 def geocode(place: str) -> dict[str, Any]:
+    # Persistent cache prevents repeat geocoding during scheduled discovery runs.
+    key = place.strip().casefold()
+    try:
+        cache = json.loads(GEOCODE_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    if key in cache:
+        return cache[key]
     url = NOMINATIM + "?" + urllib.parse.urlencode({
         "q": place, "format": "jsonv2", "limit": 1, "addressdetails": 1
     })
@@ -56,9 +66,13 @@ def geocode(place: str) -> dict[str, Any]:
     if not data:
         raise ValueError(f"Could not find a location for: {place}")
     item = data[0]
-    return {"lat": float(item["lat"]), "lon": float(item["lon"]),
-            "display_name": item.get("display_name", place),
-            "address": item.get("address", {})}
+    result = {"lat": float(item["lat"]), "lon": float(item["lon"]),
+              "display_name": item.get("display_name", place),
+              "address": item.get("address", {})}
+    GEOCODE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    cache[key] = result
+    GEOCODE_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
 
 def _overpass_query(lat: float, lon: float, radius_m: int, limit: int) -> str:
     # Business-oriented OSM tags. Deliberately excludes broad residential/road data.
