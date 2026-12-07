@@ -1,0 +1,40 @@
+name: TradeFlow Security Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install audit tools
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Audit pinned and resolved dependencies
+        run: pip-audit -r requirements.txt
+
+  static-security-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Bandit
+        run: python -m pip install --upgrade pip bandit
+      - name: Scan application source
+        run: bandit -r tradeflow app.py -ll -ii
