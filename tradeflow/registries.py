@@ -31,14 +31,14 @@ def _get_json(url: str, headers: dict[str, str] | None = None, timeout: int = 25
 def _address(value: Any) -> str:
     if isinstance(value, dict):
         parts = []
-        for key in ("address", "addressLines", "streetAddress"):
+        for key in ("address", "adresse", "addressLines", "streetAddress"):
             candidate = value.get(key)
             if isinstance(candidate, list):
                 parts.extend(clean(x) for x in candidate if clean(x))
             elif clean(candidate):
                 parts.append(clean(candidate))
         for key in ("street", "streetName", "buildingNumber", "postalCode", "postCode",
-                    "addressLocality", "city", "postTown", "region", "country", "countryName"):
+                    "addressLocality", "city", "postTown", "locality", "address_line_1", "address_line_2", "postal_code", "postnummer", "poststed", "land", "region", "country", "countryName"):
             item = value.get(key)
             if isinstance(item, list):
                 parts.extend(clean(x) for x in item if clean(x))
