@@ -65,7 +65,7 @@ page=st.sidebar.radio("Workspace",pages)
 leads=all_leads()
 if page=="Discover Leads":
     st.subheader("Free public business discovery")
-    st.caption("Find businesses mapped in OpenStreetMap. Coverage varies by city and category; this is not a complete global company database.")
+    st.caption("Find businesses mapped in OpenStreetMap. Coverage varies by city and category; this is not a complete global company database. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).")
     place=st.text_input("City, region or place",placeholder="e.g. Houston, Texas, USA")
     a,b=st.columns(2)
     radius=a.slider("Search radius (metres)",500,50000,10000,500)
