@@ -28,6 +28,18 @@ streamlit run app.py
 
 Open the local Streamlit address, normally http://localhost:8501. The database is created at data/tradeflow.db.
 
+## Free internet-based lead discovery
+
+TradeFlow includes an OpenStreetMap / Overpass discovery connector. In the app, open **Discover Leads**, enter a city or region, choose a radius and result limit, then save the results. It can optionally inspect the business's own public website for published contact details, but only where `robots.txt` allows the page. It does not guess email addresses or scrape search engines, LinkedIn, private directories, or sites that prohibit automated access.
+
+For recurring local discovery, run this command and leave it running (or schedule it using Windows Task Scheduler / cron):
+
+```bash
+python -m tradeflow.worker --place "Houston, Texas, USA" --radius 15000 --limit 100 --every-hours 24 --enrich-websites
+```
+
+The worker deduplicates and saves directly into `data/tradeflow.db`. Replace the example location with your target market. OpenStreetMap coverage varies; this is not a complete worldwide directory. Attribute the data to [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Public data is not automatically permission to send marketing email; review applicable law and source terms. Email sending remains a separate, reviewed action.
+
 ## Workflow
 
 1. Find appropriate business prospects through public trade directories, exhibitor lists, business registries, referrals or your existing CRM. Export contacts you are entitled to use.
