@@ -38,7 +38,7 @@ For recurring local discovery, run this command and leave it running (or schedul
 python -m tradeflow.worker --place "Houston, Texas, USA" --radius 15000 --limit 100 --every-hours 24 --enrich-websites
 ```
 
-The worker deduplicates and saves directly into `data/tradeflow.db`. Replace the example location with your target market. OpenStreetMap coverage varies; this is not a complete worldwide directory. Attribute the data to [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Public data is not automatically permission to send marketing email; review applicable law and source terms. Email sending remains a separate, reviewed action.
+The worker deduplicates and saves directly into `data/tradeflow.db`. Replace the example location with your target market. OpenStreetMap coverage varies; this is not a complete worldwide directory. Attribute the data to [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The public geocoder is subject to the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/); TradeFlow caches geocoded places locally and makes one geocoding request per new place. Public data is not automatically permission to send marketing email; review applicable law and source terms. Email sending remains a separate, reviewed action.
 
 ## Workflow
 
