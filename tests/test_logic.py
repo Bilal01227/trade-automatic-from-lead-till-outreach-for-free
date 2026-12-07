@@ -26,3 +26,20 @@ def test_osm_query_is_bounded_and_business_focused():
     assert "around:10000,29.7,-95.4" in query
     assert '["name"]["shop"]' in query
     assert "out center tags 100" in query
+
+
+def test_registry_provider_validation():
+    from tradeflow.registries import search_registry
+    import pytest
+    with pytest.raises(ValueError):
+        search_registry("not-a-provider", "widgets")
+
+def test_registry_search_requires_query():
+    from tradeflow.registries import search_registry
+    import pytest
+    with pytest.raises(ValueError):
+        search_registry("Global — GLEIF", "  ")
+
+def test_registry_address_normalization():
+    from tradeflow.registries import _address
+    assert "London" in _address({"addressLocality": "London", "postalCode": "SW1A"})
