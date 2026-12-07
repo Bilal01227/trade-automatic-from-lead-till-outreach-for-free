@@ -40,6 +40,28 @@ python -m tradeflow.worker --place "Houston, Texas, USA" --radius 15000 --limit 
 
 The worker deduplicates and saves directly into `data/tradeflow.db`. Replace the example location with your target market. OpenStreetMap coverage varies; this is not a complete worldwide directory. Attribute the data to [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The public geocoder is subject to the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/); TradeFlow caches geocoded places locally and makes one geocoding request per new place. Public data is not automatically permission to send marketing email; review applicable law and source terms. Email sending remains a separate, reviewed action.
 
+## Official free registry search
+
+Open **Discover Leads → Official business registries** to search:
+
+- **Norway — Brønnøysund Register Centre:** open register API, no key. Search legal entities by name; records can include website, email, telephone, industry code and business address. Data is under Norway's NLOD 2.0 open-data licence.
+- **Finland — PRH / Finnish Business Information System:** free daily-updated open data, no key. Basic company details are available; PRH notes that company emails and phone numbers are not supplied. Attribute PRH and follow CC BY 4.0 terms.
+- **Global — GLEIF:** public Legal Entity Identifier records, no key. Covers LEI-registered entities only, not every company worldwide.
+- **United Kingdom — Companies House:** requires a free API key from the official developer portal. Search results include company number, status, type and registered office.
+- **United States — SEC EDGAR:** free public-company issuer index; requires an identifying User-Agent with a contact email. It covers SEC reporting issuers, not all US businesses.
+
+You can also run searches from the terminal:
+
+```bash
+python -m tradeflow.registry_worker --provider "Norway — Brønnøysund" --query "industrial"
+python -m tradeflow.registry_worker --provider "Finland — PRH" --query "machinery"
+python -m tradeflow.registry_worker --provider "Global — GLEIF" --query "logistics"
+python -m tradeflow.registry_worker --provider "United Kingdom — Companies House" --query "engineering"
+python -m tradeflow.registry_worker --provider "United States — SEC EDGAR" --query "technology"
+```
+
+For Companies House, set `COMPANIES_HOUSE_API_KEY` in your environment. For SEC, set `SEC_USER_AGENT` to a value such as `TradeFlow/1.0 contact: you@example.com`. Do not put secrets into source control. Registry records are research starting points, not buying intent, verified contacts or permission to send marketing. The registry's own status and terms should be checked before use.
+
 ## Workflow
 
 1. Find appropriate business prospects through public trade directories, exhibitor lists, business registries, referrals or your existing CRM. Export contacts you are entitled to use.
