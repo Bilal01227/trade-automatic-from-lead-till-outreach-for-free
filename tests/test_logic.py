@@ -17,3 +17,12 @@ def test_score():
 def test_clean():
     assert clean("  ACME   Trading  ") == "ACME Trading"
     assert clean(None) == ""
+
+
+def test_osm_query_is_bounded_and_business_focused():
+    from tradeflow.discovery import _overpass_query
+    query = _overpass_query(29.7, -95.4, 10000, 100)
+    assert "[out:json]" in query
+    assert "around:10000,29.7,-95.4" in query
+    assert '["name"]["shop"]' in query
+    assert "out center tags 100" in query
