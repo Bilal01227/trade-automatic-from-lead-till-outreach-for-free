@@ -17,6 +17,8 @@ from html.parser import HTMLParser
 from typing import Any
 from pathlib import Path
 
+from tradeflow.safe_http import safe_get
+
 USER_AGENT = "TradeFlow/1.0 (local B2B research tool; respectful public-data client)"
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 GEOCODE_CACHE = Path("data/geocode_cache.json")
@@ -46,9 +48,12 @@ class _TextParser(HTMLParser):
                 self.links.append(href)
 
 def _get(url: str, timeout: int = 20, headers: dict[str, str] | None = None) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
-        return response.read(2_000_000)
+    return safe_get(
+        url,
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT, **(headers or {})},
+        max_bytes=2_000_000,
+    )
 
 def geocode(place: str) -> dict[str, Any]:
     # Persistent cache prevents repeat geocoding during scheduled discovery runs.
