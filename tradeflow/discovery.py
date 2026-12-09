@@ -32,6 +32,10 @@ CONTACT_PATHS = ("/contact", "/contact-us", "/about", "/about-us")
 _ROBOTS_CACHE: dict[str, urllib.robotparser.RobotFileParser | None] = {}
 _LAST_SITE_REQUEST: dict[str, float] = {}
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 class _TextParser(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -105,7 +109,8 @@ def discover(place: str, radius_m: int = 10000, limit: int = 100) -> tuple[dict,
             req = urllib.request.Request(endpoint, data=payload, headers={
                 "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded"
             })
-            with urllib.request.urlopen(req, timeout=50) as response:
+            opener = urllib.request.build_opener(_NoRedirectHandler)
+            with opener.open(req, timeout=50) as response:
                 raw = response.read(8_000_000)
             elements = json.loads(raw.decode("utf-8")).get("elements", [])
             break
