@@ -5,6 +5,7 @@ from email.message import EmailMessage
 from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
+from tradeflow.lead_updates import prepare_lead_updates
 
 DB=Path("data/tradeflow.db")
 UPDATE_SQL = {
@@ -58,12 +59,20 @@ def add(row):
     return True
 def update(i,**kw):
     with db() as c:
-        for key,value in kw.items():
-            statement=UPDATE_SQL.get(key)
+        current = c.execute("SELECT * FROM leads WHERE id=?", (i,)).fetchone()
+        if current is None:
+            raise KeyError(f"Lead not found: {i}")
+        normalized = prepare_lead_updates(dict(current), kw)
+        for key, value in normalized.items():
+            statement = UPDATE_SQL.get(key)
             if statement is None:
                 raise ValueError(f"Unsupported lead field: {key}")
-            c.execute(statement,(value,i))
-    log(i,"Lead updated")
+            c.execute(statement, (value, i))
+        changed_fields = ", ".join(sorted(kw)) or "score"
+        c.execute(
+            "INSERT INTO activity(lead_id,event,details,created) VALUES(?,?,?,?)",
+            (i, "Lead updated", f"Updated fields: {changed_fields}", datetime.now().isoformat(timespec="seconds"))
+        )
 def template(x,kind,sender,company,offer):
     first=(x.get("contact") or "there").split()[0]
     if kind=="Supplier / distributor":
@@ -195,7 +204,7 @@ elif page=="Lead Desk":
         with st.form("edit"):
             co=st.text_input("Company",x["company"]);ct=st.text_input("Contact",x["contact"]);em=st.text_input("Email",x["email"]);ph=st.text_input("Phone",x["phone"]);web=st.text_input("Website",x["website"]);country=st.text_input("Country",x["country"]);ind=st.text_input("Industry",x["industry"]);prod=st.text_input("Product",x["product"]);src=st.text_input("Source",x["source"]);notes=st.text_area("Notes",x["notes"]);status=st.selectbox("Stage",["New","Qualified","Draft Ready","Contacted","Replied","Customer","Not a Fit"],index=["New","Qualified","Draft Ready","Contacted","Replied","Customer","Not a Fit"].index(x["status"]));follow=st.date_input("Next follow-up",date.fromisoformat(x["next_followup"]) if x["next_followup"] else date.today()+timedelta(days=3));opt=st.checkbox("Opted out — never contact",bool(x["optout"]))
             if st.form_submit_button("Save changes"):
-                s=site(web);update(i,company=co,contact=ct,email=em.lower(),phone=ph,website=s,domain=urlparse(s).hostname if s else "",country=country,industry=ind,product=prod,source=src,notes=notes,status=status,next_followup=follow.isoformat(),optout=int(opt),score=score({"company":co,"contact":ct,"email":em,"phone":ph,"website":s,"country":country,"industry":ind,"product":prod}));st.rerun()
+                update(i,company=co,contact=ct,email=em,phone=ph,website=web,country=country,industry=ind,product=prod,source=src,notes=notes,status=status,next_followup=follow.isoformat(),optout=int(opt));st.rerun()
         with st.expander("Activity"):
             with db() as c:hist=[dict(z) for z in c.execute("SELECT * FROM activity WHERE lead_id=? ORDER BY id DESC",(i,))]
             st.write(hist or "No activity yet.");note=st.text_input("Log activity",key="note")
