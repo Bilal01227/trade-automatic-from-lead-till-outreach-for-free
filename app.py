@@ -7,6 +7,23 @@ import pandas as pd
 import streamlit as st
 
 DB=Path("data/tradeflow.db")
+UPDATE_SQL = {
+    "company": "UPDATE leads SET company=? WHERE id=?",
+    "contact": "UPDATE leads SET contact=? WHERE id=?",
+    "email": "UPDATE leads SET email=? WHERE id=?",
+    "phone": "UPDATE leads SET phone=? WHERE id=?",
+    "website": "UPDATE leads SET website=? WHERE id=?",
+    "domain": "UPDATE leads SET domain=? WHERE id=?",
+    "country": "UPDATE leads SET country=? WHERE id=?",
+    "industry": "UPDATE leads SET industry=? WHERE id=?",
+    "product": "UPDATE leads SET product=? WHERE id=?",
+    "source": "UPDATE leads SET source=? WHERE id=?",
+    "notes": "UPDATE leads SET notes=? WHERE id=?",
+    "status": "UPDATE leads SET status=? WHERE id=?",
+    "next_followup": "UPDATE leads SET next_followup=? WHERE id=?",
+    "optout": "UPDATE leads SET optout=? WHERE id=?",
+    "score": "UPDATE leads SET score=? WHERE id=?",
+}
 def db():
     DB.parent.mkdir(exist_ok=True)
     c=sqlite3.connect(DB); c.row_factory=sqlite3.Row
@@ -33,11 +50,19 @@ def add(row):
     with db() as c:
         if row["email"] and c.execute("SELECT 1 FROM leads WHERE lower(email)=?",(row["email"],)).fetchone():return False
         if not row["email"] and row["domain"] and c.execute("SELECT 1 FROM leads WHERE domain=? AND lower(company)=lower(?)",(row["domain"],row["company"])).fetchone():return False
-        cols=list(row); c.execute("INSERT INTO leads("+",".join(cols)+") VALUES("+",".join("?" for _ in cols)+")",[row[k] for k in cols])
+        c.execute(
+            "INSERT INTO leads (company,contact,email,phone,website,domain,country,industry,product,source,notes,score,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (row["company"],row["contact"],row["email"],row["phone"],row["website"],row["domain"],
+             row["country"],row["industry"],row["product"],row["source"],row["notes"],row["score"],row["created"])
+        )
     return True
 def update(i,**kw):
     with db() as c:
-        c.execute("UPDATE leads SET "+",".join(k+"=?" for k in kw)+" WHERE id=?",[*kw.values(),i])
+        for key,value in kw.items():
+            statement=UPDATE_SQL.get(key)
+            if statement is None:
+                raise ValueError(f"Unsupported lead field: {key}")
+            c.execute(statement,(value,i))
     log(i,"Lead updated")
 def template(x,kind,sender,company,offer):
     first=(x.get("contact") or "there").split()[0]

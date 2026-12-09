@@ -17,6 +17,8 @@ from html.parser import HTMLParser
 from typing import Any
 from pathlib import Path
 
+from tradeflow.safe_http import safe_get
+
 USER_AGENT = "TradeFlow/1.0 (local B2B research tool; respectful public-data client)"
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 GEOCODE_CACHE = Path("data/geocode_cache.json")
@@ -29,6 +31,10 @@ PHONE_RE = re.compile(r"(?<!\w)(?:\+\d{1,3}[\s().-]?)?(?:\(?\d{2,5}\)?[\s().-]?)
 CONTACT_PATHS = ("/contact", "/contact-us", "/about", "/about-us")
 _ROBOTS_CACHE: dict[str, urllib.robotparser.RobotFileParser | None] = {}
 _LAST_SITE_REQUEST: dict[str, float] = {}
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 class _TextParser(HTMLParser):
     def __init__(self):
@@ -46,9 +52,12 @@ class _TextParser(HTMLParser):
                 self.links.append(href)
 
 def _get(url: str, timeout: int = 20, headers: dict[str, str] | None = None) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
-        return response.read(2_000_000)
+    return safe_get(
+        url,
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT, **(headers or {})},
+        max_bytes=2_000_000,
+    )
 
 def geocode(place: str) -> dict[str, Any]:
     # Persistent cache prevents repeat geocoding during scheduled discovery runs.
@@ -100,7 +109,8 @@ def discover(place: str, radius_m: int = 10000, limit: int = 100) -> tuple[dict,
             req = urllib.request.Request(endpoint, data=payload, headers={
                 "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded"
             })
-            with urllib.request.urlopen(req, timeout=50) as response:
+            opener = urllib.request.build_opener(_NoRedirectHandler)
+            with opener.open(req, timeout=50) as response:
                 raw = response.read(8_000_000)
             elements = json.loads(raw.decode("utf-8")).get("elements", [])
             break

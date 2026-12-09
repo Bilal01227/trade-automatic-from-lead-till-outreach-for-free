@@ -15,6 +15,7 @@ import urllib.request
 from typing import Any
 
 from tradeflow.core import clean
+from tradeflow.safe_http import safe_get
 
 UA = "TradeFlow/1.0 (+https://github.com/Bilal01227/trade-automatic-from-lead-till-outreach-for-free)"
 SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
@@ -24,9 +25,8 @@ GLEIF = "https://api.gleif.org/api/v1/lei-records"
 COMPANIES_HOUSE = "https://api.company-information.service.gov.uk/search/companies"
 
 def _get_json(url: str, headers: dict[str, str] | None = None, timeout: int = 25) -> Any:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
-        return json.loads(response.read(8_000_000).decode("utf-8"))
+    request_headers = {"User-Agent": UA, "Accept": "application/json", **(headers or {})}
+    return json.loads(safe_get(url, headers=request_headers, timeout=timeout, max_bytes=8_000_000).decode("utf-8"))
 
 def _address(value: Any) -> str:
     if isinstance(value, dict):

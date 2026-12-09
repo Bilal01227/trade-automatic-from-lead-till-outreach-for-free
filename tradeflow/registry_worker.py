@@ -41,9 +41,11 @@ def save(rows):
             ).fetchone()
             if duplicate:
                 continue
-            cols = list(r)
-            conn.execute("INSERT INTO leads (" + ",".join(cols) + ") VALUES (" +
-                         ",".join("?" for _ in cols) + ")", [r[k] for k in cols])
+            conn.execute(
+                "INSERT INTO leads (company,contact,email,phone,website,domain,country,industry,product,source,notes,score,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (r["company"],r["contact"],r["email"],r["phone"],r["website"],r["domain"],
+                 r["country"],r["industry"],r["product"],r["source"],r["notes"],r["score"],r["created"])
+            )
             added += 1
         return added
 
